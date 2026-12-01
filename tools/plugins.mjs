@@ -118,7 +118,7 @@ function problem(plugin) {
 
     // The ends Vencord goes by, which leave a plugin out of every build Reqord uses
     const target = plugin.folder.split(".").slice(1).at(-1);
-    if (target && !["desktop", "vesktop"].includes(target)) return `it is only made for ${target}`;
+    if (target && !["desktop", "discordDesktop"].includes(target)) return `it is only made for ${target}`;
 
     const missing = missingPlugins(plugin.dir, new Set([...built, ...Object.values(added).map(one => one.name)]));
     if (missing.length) return `it needs ${missing.join(", ")}, which Reqord does not have`;
@@ -162,7 +162,7 @@ async function add(plugin, sure) {
         } catch (e) {
             left = { [name]: e.message };
         }
-        if (!(name in left)) return console.log(`\n  Added ${name}. Press Ctrl+R in Reqord, then turn it on in Settings > Vencord > Plugins.${can[0]?.startsWith("use files") ? "\n  This one needs Reqord closed and opened again instead." : ""}`);
+        if (!(name in left)) return console.log(`\n  Added ${name}. Press Ctrl+R in Discord, then turn it on in Settings > Plugins.${can[0]?.startsWith("use files") ? "\n  This one needs Discord closed and opened again instead." : ""}`);
 
         // Back to how it was, with the version from before if there was one
         rmSync(kept, { recursive: true, force: true });
@@ -186,7 +186,7 @@ function remove(name) {
     takeOut(folder);
     finish();
     rmSync(join(ADDED, folder), { recursive: true, force: true });
-    console.log(`\n  Removed ${gone.name}. Press Ctrl+R in Reqord.`);
+    console.log(`\n  Removed ${gone.name}. Press Ctrl+R in Discord.`);
 }
 
 function list() {

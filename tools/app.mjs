@@ -78,7 +78,7 @@ function edit() {
     const end = read(loader).indexOf("\nconst existsAsync", start);
     if (start < 0 || end < 0) throw new Error(`${loader} has changed`);
     swap(loader, read(loader).slice(start, end), `export async function downloadVencordFiles(): Promise<void> {
-    throw new Error("Some of Reqord's files are missing. Run install.bat again to put them back.");
+    throw new Error("Some of Reqord's files are missing. Run node tools/update.mjs --app to put them back.");
 }
 `);
     swap(loader, 'import { mkdirSync } from "fs";\n', "");

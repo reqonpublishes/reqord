@@ -7,7 +7,8 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
-import { ADDED, checkout, git, HOME, MOD, OWN, pnpm, VENCORD } from "./common.mjs";
+import { brand } from "./brand.mjs";
+import { ADDED, checkout, git, HOME, MOD, OWN, pnpm, ROOT, VENCORD } from "./common.mjs";
 
 const OWN_URL = "https://github.com/reqonpublishes/vencord-custom-plugins";
 const USER = join(VENCORD, "src", "userplugins");
@@ -18,7 +19,8 @@ const LOCK = join(HOME, "busy");
 const SHARED = "_reqord";
 export const AUTHORS = join(ADDED, "_authors.ts");
 
-const NEEDED = ["vencordDesktopMain.js", "vencordDesktopPreload.js", "vencordDesktopRenderer.js", "vencordDesktopRenderer.css"];
+/** For Discord itself, then for the Reqord app */
+const NEEDED = ["patcher.js", "preload.js", "renderer.js", "renderer.css", "vencordDesktopMain.js", "vencordDesktopPreload.js", "vencordDesktopRenderer.js", "vencordDesktopRenderer.css"];
 
 /** { folder: { name, from, commit } } */
 export function readAdded() {
@@ -142,19 +144,35 @@ export function missingPlugins(dir, names) {
     return needed.filter(name => !names.has(name));
 }
 
-/** Get your own plugins and the Vencord they were tested with, and build only those */
-export function buildOwn() {
-    const stable = git(dirname(import.meta.dirname), "ls-remote", OWN_URL, "refs/heads/stable").split(/\s/)[0];
+/** The newest version of your own plugins that passed every check */
+export function newest() {
+    const stable = git(ROOT, "ls-remote", OWN_URL, "refs/heads/stable").split(/\s/)[0];
+    if (!/^[0-9a-f]{40}$/.test(stable)) throw new Error("Could not see which plugins are newest");
+    return stable;
+}
+
+/** What a build is made from. A change to Reqord itself also needs a new one */
+export const versionOf = stable => `${stable} ${git(ROOT, "rev-parse", "HEAD")}`;
+
+/** Get your own plugins and the Vencord they were tested with, and make it Reqord */
+export function buildOwn(stable) {
     checkout(OWN, OWN_URL, stable);
 
     const wanted = readFileSync(join(OWN, "vencord-version.txt"), "utf8").trim();
     if (!existsSync(join(VENCORD, ".git"))) checkout(VENCORD, "https://github.com/Vendicated/Vencord", wanted);
+    // Without last time's name changes, which would stop it from moving forward
+    git(VENCORD, "checkout", "--quiet", "--force", "HEAD");
 
     if (existsSync(USER)) {
         for (const folder of [SHARED, ...Object.keys(readAdded())]) takeOut(folder);
     }
     execFileSync(process.execPath, [join(OWN, "tools", "install.mjs")], { stdio: "inherit", env: { ...process.env, VENCORD_DIR: VENCORD } });
-    return stable;
+
+    const own = readdirSync(join(OWN, "plugins"), { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name);
+    for (const what of brand(stable.slice(0, 7), own)) console.warn(`  Still has Vencord's name, as it has changed: ${what}`);
+
+    const [wrong] = Object.values(mistakes()).flat();
+    if (wrong) throw new Error(`Reqord does not fit this Vencord: ${wrong}`);
 }
 
 /** Swap in the new build, and go back to the old one if that does not work */
@@ -169,7 +187,7 @@ function publish() {
     rmSync(next, { recursive: true, force: true });
     rmSync(old, { recursive: true, force: true });
     mkdirSync(next, { recursive: true });
-    for (const name of readdirSync(dist).filter(name => name.startsWith("vencordDesktop"))) copyFileSync(join(dist, name), join(next, name));
+    for (const name of readdirSync(dist).filter(name => /^(vencordDesktop|patcher\.|preload\.|renderer\.)/.test(name))) copyFileSync(join(dist, name), join(next, name));
     writeFileSync(join(next, "package.json"), "{}");
 
     if (existsSync(MOD)) renameSync(MOD, old);
@@ -237,9 +255,13 @@ export function finish() {
 }
 
 export function buildMod() {
-    const stable = buildOwn();
+    const stable = newest();
+    // Forgotten first, so a build that fails is tried again next time
+    rmSync(join(HOME, "mod-version"), { force: true });
+    const version = versionOf(stable);
+    buildOwn(stable);
     const left = finish();
-    writeFileSync(join(HOME, "mod-version"), stable);
+    writeFileSync(join(HOME, "mod-version"), version);
     for (const [name, why] of Object.entries(left)) console.warn(`  Left out ${name}: ${why}`);
 }
 

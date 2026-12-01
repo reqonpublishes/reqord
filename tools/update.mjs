@@ -1,20 +1,20 @@
-// Installs Reqord, and keeps it up to date.
+// Builds Reqord, and keeps it up to date. tools/discord.mjs is what puts it into Discord.
 //
 //   node tools/update.mjs            build whatever is new
-//   node tools/update.mjs --install  build all of it, and add its shortcuts
+//   node tools/update.mjs --app      also build the separate app, and add its shortcuts
 //   node tools/update.mjs --on       update once a day
 //   node tools/update.mjs --off      stop doing that
 //
-// Reqord is never closed. New plugins show after Ctrl+R, and a new app waits until Reqord
-// is not open.
+// Nothing is ever closed. New versions show after Ctrl+R, and the separate app, if it was
+// built, only changes while it is not open.
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { buildApp } from "./app.mjs";
-import { APP, git, HOME, MOD, ROOT, versions } from "./common.mjs";
-import { alone, buildMod } from "./mod.mjs";
+import { APP, HOME, MOD, versions } from "./common.mjs";
+import { alone, buildMod, newest, versionOf } from "./mod.mjs";
 
 const TASK = "Reqord update";
 const EXE = join(APP, "Reqord.exe");
@@ -48,27 +48,24 @@ foreach ($place in 'Desktop', 'Programs') {
 }`, { RQ_EXE: EXE });
 }
 
-function update(all) {
-    const stable = git(ROOT, "ls-remote", "https://github.com/reqonpublishes/vencord-custom-plugins", "refs/heads/stable").split(/\s/)[0];
-    if (!/^[0-9a-f]{40}$/.test(stable)) throw new Error("Could not see which plugins are newest");
-
+function update(app) {
     let changed = false;
-    if (all || !existsSync(MOD) || saved("mod-version") !== stable) {
+    if (!existsSync(MOD) || saved("mod-version") !== versionOf(newest())) {
         buildMod();
         changed = true;
     }
-    if (all || !existsSync(EXE) || saved("app-version") !== versions().vesktop) {
+    if (app || existsSync(EXE) && saved("app-version") !== versions().vesktop) {
         buildApp();
         changed = true;
     }
-    if (all) shortcuts();
-    console.log(changed ? "Reqord is up to date. If it is open, press Ctrl+R in it." : "Reqord was already up to date.");
+    if (app) shortcuts();
+    console.log(changed ? "Reqord is up to date. If Discord is open, press Ctrl+R in it." : "Reqord was already up to date.");
 }
 
 try {
     if (process.argv.includes("--on")) schedule(true);
     else if (process.argv.includes("--off")) schedule(false);
-    else await alone(() => update(process.argv.includes("--install")));
+    else await alone(() => update(process.argv.includes("--app")));
 } catch (e) {
     console.error(`\n  ${e.stderr?.toString().trim() || e.message}`);
     process.exitCode = 1;
