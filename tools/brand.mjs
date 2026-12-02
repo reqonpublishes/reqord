@@ -28,8 +28,6 @@ const LETTER = "M148 112h128c64 0 108 40 108 98 0 42-23 74-60 89l62 101h-82l-54-
 /** [file, what is there, what goes there instead] */
 const NAMES = [
     ["src/plugins/_core/settings.tsx", '                title: "Vencord",\n                panelTitle: "Vencord Settings",', '                title: "Reqord",\n                panelTitle: "Reqord Settings",'],
-    ["src/plugins/_core/settings.tsx", 'useTitle: () => "Vencord Settings"', 'useTitle: () => "Reqord Settings"'],
-    ["src/plugins/_core/settings.tsx", "Where to put the Vencord settings section", "Where to put the Reqord settings section"],
     ["src/api/Commands/index.ts", 'username: "Vencord"', 'username: "Reqord"'],
     ["src/api/ChatButtons.tsx", 'label="Vencord Buttons"', 'label="Reqord Buttons"'],
     ["src/api/SettingsSync/offline.ts", "Is this even a Vencord Settings file?", "Is this a Reqord or Vencord settings file?"],
@@ -179,15 +177,9 @@ export const DATA_DIR =`],
     nice("the version in settings", "src/plugins/_core/settings.tsx",
         ["const rows = [`Vencord ${gitHash}${additionalInfo}`];", `const rows = ["Reqord ${version}", \`Vencord \${gitHash}\${additionalInfo}\`];`]);
 
-    const icons = "src/components/Icons.tsx";
-    const icon = read(icons).match(/export function MainSettingsIcon\([\s\S]*?\n\}\n/)?.[0];
-    const drawn = icon?.replace('viewBox="0 0 24 24"', 'viewBox="119 108 296 296"').replace(/(\s)d="[^"]+"/, (_, space) => `${space}fillRule="evenodd"${space}d="${LETTER}"`);
-    if (!drawn?.includes(LETTER) || !drawn.includes("119 108") || !change(icons, [icon, drawn])) missed.push("the icon in settings");
-
     if (nice("the card on the main page", `${MAIN_PAGE}/index.tsx`,
         ['import { openPlayground } from "./playground";\n', 'import { openPlayground } from "./playground";\nimport { ReqordCard } from "./ReqordCard";\n'],
-        ["        <SettingsTab>\n            {isDonor(", "        <SettingsTab>\n            <ReqordCard />\n\n            {isDonor("],
-        ['wrapTab(VencordSettings, "Vencord Settings")', 'wrapTab(VencordSettings, "Reqord Settings")'])) {
+        ["        <SettingsTab>\n            {isDonor(", "        <SettingsTab>\n            <ReqordCard />\n\n            {isDonor("])) {
         files.set(`${MAIN_PAGE}/ReqordCard.tsx`, aboutCard(version));
     }
 
